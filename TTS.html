@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>TTS Kehidupan Mahasiswa</title>
+<style>
+:root{--bg:#f4f5fb;--card:#fff;--tx:#1d1f2b;--mut:#6b6f85;--bd:#1d1f2b;--ac:#6d4aff;--hl:#e4dcff;--ok:#c8f2d4;--no:#ffd1d1;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14151c;--card:#1e2029;--tx:#eceefa;--mut:#9a9eb5;--bd:#8a8fa8;--ac:#9a82ff;--hl:#3a3270;--ok:#1f4d33;--no:#5a2424}}
+:root[data-theme="dark"]{--bg:#14151c;--card:#1e2029;--tx:#eceefa;--mut:#9a9eb5;--bd:#8a8fa8;--ac:#9a82ff;--hl:#3a3270;--ok:#1f4d33;--no:#5a2424}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;padding:16px 12px 32px}
+.wrap{max-width:760px;margin:0 auto}
+h1{font-size:1.4rem;margin:0 0 4px}
+p.sub{margin:0 0 14px;color:var(--mut);font-size:.9rem}
+.card{background:var(--card);border-radius:14px;padding:12px;margin-bottom:14px;box-shadow:0 1px 4px #0002}
+.scroll{overflow-x:auto}
+#grid{--s:min(36px,calc((100vw - 48px)/13));display:grid;grid-template-columns:repeat(13,var(--s));grid-template-rows:repeat(16,var(--s));width:max-content;margin:0 auto}
+.cell{position:relative;border:1.5px solid var(--bd);margin:-.75px;background:var(--card)}
+.cell input{width:100%;height:100%;border:0;background:transparent;color:var(--tx);text-align:center;font:600 calc(var(--s)*.55) system-ui,sans-serif;text-transform:uppercase;padding:0;caret-color:transparent;outline:0;cursor:pointer}
+.cell .n{position:absolute;top:1px;left:2px;font-size:calc(var(--s)*.28);line-height:1;color:var(--mut);pointer-events:none}
+.cell.hl{background:var(--hl)}
+.cell.act{background:var(--ac)}
+.cell.act input{color:#fff}
+.cell.ok{background:var(--ok)}
+.cell.no{background:var(--no)}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button{font:inherit;font-weight:600;border:0;border-radius:10px;padding:10px 16px;background:var(--ac);color:#fff;cursor:pointer}
+button.g{background:transparent;color:var(--tx);border:1.5px solid var(--bd)}
+#msg{font-weight:600;font-size:.95rem}
+#cur{font-size:.95rem;margin:0 0 10px;min-height:2.6em}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media (max-width:600px){.cols{grid-template-columns:1fr}}
+h2{font-size:1rem;margin:0 0 6px}
+ol{margin:0;padding:0;list-style:none}
+li{display:flex;gap:8px;padding:6px 8px;border-radius:8px;font-size:.88rem;cursor:pointer;line-height:1.35}
+li b{min-width:1.4em}
+li.on{background:var(--hl)}
+li.done{opacity:.55}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>TTS Kehidupan Mahasiswa</h1>
+  <p class="sub">Klik kotak, lalu ketik jawabannya. Klik kotak yang sama lagi untuk ganti arah mendatar/menurun.</p>
+  <div class="card">
+    <p id="cur"></p>
+    <div class="scroll"><div id="grid"></div></div>
+  </div>
+  <div class="card bar">
+    <button id="chk">Cek Jawaban</button>
+    <button id="rst" class="g">Ulangi</button>
+    <span id="msg"></span>
+  </div>
+  <div class="card cols">
+    <div><h2>Mendatar</h2><ol id="la"></ol></div>
+    <div><h2>Menurun</h2><ol id="ld"></ol></div>
+  </div>
+</div>
+<script>
+// [no, arah(a=mendatar,d=menurun), baris, kolom, jawaban, petunjuk]
+const E=[
+[1,'a',0,0,'TERLAMBAT','Kebiasaan datang ketika acara sudah dimulai.'],
+[2,'a',7,0,'MIEINSTAN','Makanan andalan ketika tanggal sudah tua.'],
+[5,'a',3,8,'KUOTA','Sesuatu yang bisa habis lebih cepat daripada uang jajan.'],
+[6,'a',10,4,'NGANTUK','Kondisi ketika mata ingin terpejam tetapi tugas masih menumpuk.'],
+[9,'a',14,8,'KASUR','Tempat ternyaman yang membuat seseorang lupa waktu.'],
+[10,'a',2,2,'KIPAS','Benda yang menjadi penyelamat ketika cuaca panas.'],
+[1,'d',0,0,'TANGGALMUDA','Masa ketika dompet masih berisi dan keinginan belanja meningkat.'],
+[3,'d',5,4,'MANTAN','Orang yang sudah menjadi masa lalu tetapi terkadang masih teringat.'],
+[4,'d',2,6,'SWAFOTO','Kegiatan memotret diri sendiri sampai menemukan hasil yang dianggap sempurna.'],
+[5,'d',3,8,'KUCING','Hewan yang merasa dirinya pemilik rumah dan manusia adalah pelayannya.'],
+[7,'d',9,10,'SKRIPSI','Karya ilmiah yang menguji kesabaran mahasiswa.'],
+[8,'d',6,2,'REBAHAN','Olahraga paling populer yang dilakukan sambil tiduran.']
+];
+const G=document.getElementById('grid'),cells={};
+const k=(r,c)=>r+','+c;
+E.forEach((e,i)=>{e.id=i;e.cs=[];
+  for(let j=0;j<e[4].length;j++){
+    const r=e[2]+(e[1]=='d'?j:0),c=e[3]+(e[1]=='a'?j:0),key=k(r,c);
+    if(!cells[key]){
+      const d=document.createElement('div');d.className='cell';
+      d.style.gridRow=r+1;d.style.gridColumn=c+1;
+      const inp=document.createElement('input');
+      inp.maxLength=2;inp.autocomplete='off';inp.autocapitalize='characters';inp.spellcheck=false;
+      inp.setAttribute('inputmode','text');inp.setAttribute('aria-label','Baris '+(r+1)+' kolom '+(c+1));
+      d.appendChild(inp);G.appendChild(d);
+      cells[key]={r,c,d,inp,sol:e[4][j],es:[]};
+    }
+    const cl=cells[key];cl.es.push(e);e.cs.push(cl);
+    if(j==0){const n=document.createElement('span');n.className='n';n.textContent=e[0];cl.d.appendChild(n)}
+  }
+});
+let cur=E[0],act=cur.cs[0];
+const lis={};
+E.forEach(e=>{
+  const li=document.createElement('li');
+  li.innerHTML='<b>'+e[0]+'.</b><span>'+e[5]+'</span>';
+  li.onclick=()=>{cur=e;const t=e.cs.find(x=>!x.inp.value)||e.cs[0];act=t;render(true)};
+  document.getElementById(e[1]=='a'?'la':'ld').appendChild(li);lis[e.id]=li;
+});
+function render(focus){
+  Object.values(cells).forEach(c=>c.d.classList.remove('hl','act'));
+  cur.cs.forEach(c=>c.d.classList.add('hl'));
+  act.d.classList.add('act');
+  E.forEach(e=>{lis[e.id].classList.toggle('on',e===cur);lis[e.id].classList.toggle('done',e.cs.every(c=>c.inp.value))});
+  document.getElementById('cur').innerHTML='<b>'+cur[0]+' '+(cur[1]=='a'?'Mendatar':'Menurun')+' ('+cur[4].length+' huruf)</b><br>'+cur[5];
+  if(focus)act.inp.focus();
+}
+function clear(){Object.values(cells).forEach(c=>c.d.classList.remove('ok','no'));document.getElementById('msg').textContent=''}
+function step(d){const i=cur.cs.indexOf(act),n=cur.cs[i+d];if(n){act=n;render(true)}}
+Object.values(cells).forEach(cl=>{
+  cl.inp.addEventListener('focus',()=>{if(act!==cl){act=cl;if(!cl.es.includes(cur))cur=cl.es[0];render()}});
+  cl.inp.addEventListener('click',()=>{
+    if(act===cl&&cl.es.length>1&&cl.d.dataset.f){cur=cl.es.find(e=>e!==cur)}
+    cl.d.dataset.f=1;act=cl;if(!cl.es.includes(cur))cur=cl.es[0];render(true);
+  });
+  cl.inp.addEventListener('blur',()=>{delete cl.d.dataset.f});
+  cl.inp.addEventListener('input',()=>{
+    clear();
+    const m=cl.inp.value.toUpperCase().match(/[A-Z]/g);
+    cl.inp.value=m?m[m.length-1]:'';
+    if(cl.inp.value)step(1);else render();
+  });
+  cl.inp.addEventListener('keydown',ev=>{
+    const key=ev.key;
+    if(key=='Backspace'&&!cl.inp.value){ev.preventDefault();step(-1);if(act.inp.value){act.inp.value='';render()}}
+    else if(key.startsWith('Arrow')){
+      ev.preventDefault();
+      const dr={ArrowUp:[-1,0],ArrowDown:[1,0],ArrowLeft:[0,-1],ArrowRight:[0,1]}[key];
+      let r=cl.r+dr[0],c=cl.c+dr[1];
+      while(r>=0&&r<16&&c>=0&&c<13&&!cells[k(r,c)]){r+=dr[0];c+=dr[1]}
+      const n=cells[k(r,c)];
+      if(n){const e=n.es.find(x=>x===cur)||n.es[0];cur=e;act=n;render(true)}
+    }
+  });
+});
+document.getElementById('chk').onclick=()=>{
+  clear();let filled=0,right=0;const all=Object.values(cells);
+  all.forEach(c=>{if(c.inp.value){filled++;const ok=c.inp.value.toUpperCase()==c.sol;if(ok)right++;c.d.classList.add(ok?'ok':'no')}});
+  const m=document.getElementById('msg');
+  if(right==all.length)m.textContent='Selamat, semua jawaban benar! 🎉';
+  else if(!filled)m.textContent='Belum ada jawaban yang diisi.';
+  else m.textContent=right+' dari '+filled+' kotak terisi sudah benar.';
+};
+document.getElementById('rst').onclick=()=>{Object.values(cells).forEach(c=>c.inp.value='');clear();cur=E[0];act=cur.cs[0];render(true)};
+render();
+</script>
+</body>
+</html>
